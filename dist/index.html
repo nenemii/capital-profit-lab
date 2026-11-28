@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="以目标利润倒算自营业务规模，手动配置融资，清晰呈现资金占用与收益成本。">
+  <meta name="theme-color" content="#112b3c">
+  <title>盈策 · 业务规模测算</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./refinements.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳至测算内容</a>
+  <aside class="sidebar">
+    <a class="brand" href="#calculator" aria-label="盈策首页"><span class="brand-mark">盈</span><span>盈策<small>CAPITAL LAB</small></span></a>
+    <div class="side-label">测算工作台</div>
+    <nav aria-label="主要导航">
+      <a href="#calculator" data-nav="calculator"><span data-icon="dashboard"></span>利润倒算</a>
+      <a href="#scenarios" data-nav="scenarios"><span data-icon="grid"></span>场景对比<span class="nav-count">60</span></a>
+      <a href="#method" data-nav="method"><span data-icon="book"></span>计算口径</a>
+    </nav>
+    <div class="side-bottom"><span class="mini-line"></span><strong>让每一个目标有据可算</strong><p>业务规模 · 资金配置 · 年度利润</p><span class="version">第一版 / V1.0</span></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><div class="breadcrumbs">测算工作台 <span>/</span> <strong id="breadcrumb">利润倒算</strong></div><div class="top-actions"><span class="save-state" id="saveState">当前浏览器自动保存</span><span class="avatar">策</span></div></header>
+    <main id="main" tabindex="-1">
+      <section class="page-head"><div><div class="eyebrow">BUSINESS SCALE PLANNING</div><h1 id="pageTitle">利润目标测算</h1><p id="pageSubtitle">设定目标与融资配置，推演所需自营业务规模。</p></div><div class="head-actions"><button class="button secondary" id="resetBtn"><span data-icon="reset"></span>重置参数</button><button class="button primary" id="exportBtn"><span data-icon="download"></span>导出测算</button></div></section>
+      <div class="assumption-ribbon"><span class="ribbon-icon" data-icon="info"></span><span>年度税前利润 · 业务及融资采用日均规模 · 负债率按独立时点数据校验</span><a href="#method">查看口径</a></div>
+      <section id="calculatorView" class="view">
+        <div class="dashboard-grid">
+          <section class="panel input-panel" aria-label="测算参数">
+            <div class="panel-heading"><h2>测算条件</h2><span class="subtle-tag">金额：万元</span></div>
+            <div class="input-tabs" role="tablist" aria-label="参数分类"><button role="tab" aria-selected="true" id="tab-goal" aria-controls="parameterBody" data-input-tab="goal">目标</button><button role="tab" aria-selected="false" id="tab-funding" aria-controls="parameterBody" data-input-tab="funding">融资</button><button role="tab" aria-selected="false" id="tab-business" aria-controls="parameterBody" data-input-tab="business">业务</button><button role="tab" aria-selected="false" id="tab-cost" aria-controls="parameterBody" data-input-tab="cost">费用</button></div>
+            <div id="parameterBody" role="tabpanel" aria-labelledby="tab-goal"></div>
+            <div class="panel-bottom"><span data-icon="spark"></span><span>修改参数后，结果实时更新</span></div>
+          </section>
+          <div class="results-column" id="resultsColumn" aria-live="polite"></div>
+        </div>
+      </section>
+      <section id="scenariosView" class="view" hidden></section>
+      <section id="methodView" class="view" hidden></section>
+      <footer class="page-footer"><span>盈策 · 业务规模测算</span><span>所有金额均为人民币万元，结果保留两位小数</span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <dialog id="resetDialog"><form method="dialog"><h2>恢复初始示例参数？</h2><p>当前输入将被初始参数替换。已导出的文件不受影响。</p><div class="dialog-actions"><button class="button secondary" value="cancel">取消</button><button class="button primary" value="confirm">恢复参数</button></div></form></dialog>
+</body>
+</html>

@@ -1,0 +1,22 @@
+/* Consistent readable controls and a balanced three-card result row. */
+.field label,.field-row label,.point-inputs .field label,.input-tabs button,.button,.kpi-label{font-size:.875rem}
+.inline-note,.status-band p,.chart-subtitle,.chart-legend,.detail-caption,.scenario-note{font-size:.8125rem}
+.field .help,.field-error,.kpi-desc,.panel-bottom{font-size:.75rem}
+.status-band strong{font-size:.875rem}
+.detail-panel table{font-size:.875rem}
+.detail-panel th{font-size:.8125rem}
+.point-status>span,.bar-title,.balance-legend,.balance-total{font-size:.75rem}
+.matrix td small,.matrix td span,.target-switch button{font-size:.8125rem}
+.point-inputs{grid-template-columns:1fr}
+.point-inputs .field{margin-bottom:9px}
+.point-content{grid-template-columns:1fr 1fr;align-items:stretch}
+.point-status strong{font-size:1.75rem}
+.kpi-grid{grid-template-columns:1.2fr 1fr 1fr}
+.kpi{padding:21px 18px}
+.kpi-number{font-size:28px;white-space:nowrap}
+.kpi-number small{font-size:11px;margin-left:5px}
+.kpi-mini{position:static;display:inline-block;margin-top:10px;font-size:11px}
+.primary-kpi .kpi-number{font-size:30px}
+@media(min-width:1500px){.kpi{padding:23px}.kpi-number{font-size:32px}.primary-kpi .kpi-number{font-size:35px}}
+@media(max-width:1200px) and (min-width:641px){.kpi-grid{grid-template-columns:1fr 1fr}.kpi.primary-kpi{grid-column:1/-1}.kpi-number{font-size:27px}.point-content{grid-template-columns:1fr}}
+@media(max-width:640px){.kpi-grid{grid-template-columns:1fr 1fr}.kpi-label{font-size:12px}.primary-kpi .kpi-label{font-size:14px}.point-inputs{grid-template-columns:1fr 1fr}.point-content{grid-template-columns:1fr}.point-inputs .field label{font-size:12px}.page-head p{font-size:13px}.input-tabs button{padding-top:3px}.field-row label{font-size:13px}.status-band p{font-size:12px}.status-band a{font-size:12px}.detail-panel td{font-size:13px}.scenario-note{font-size:12px}.head-actions .button{font-size:12px}.chart-legend{font-size:11px}.matrix td small{font-size:12px}}
