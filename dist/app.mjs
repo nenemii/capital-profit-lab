@@ -1,3 +1,4 @@
+import {buildAnalysis,analysisStatus,analysisValue,capitalLevels,targetLevels,scaleLevels} from './analysis.mjs';
 import {sample,endOf,names,term,planAverage,setPlanAverage} from './plan.mjs';
 import { createReportCSV } from './report.mjs';
 import { defaults, solve, evaluate, scenarios } from './model.mjs';
@@ -215,12 +216,41 @@ function scenarioState(r){
  if(r.control&&r.leverageOK!==true)return {cls:'over',label:'年末负债率超限'};
  return {cls:'good',label:r.control?'两项校验通过':'资金充足 · 未约束负债率'};
 }
+let analysisMetric=null,analysisRows=[];
 function renderScenarios(){
- const rows=scenarios(state),forward=state.mode==='forward';
- $('#scenariosView').innerHTML='<section class="panel"><div class="scenario-intro"><div><h2>'+(forward?'不同资本下的利润预测':'不同资本与目标下的业务规模')+'</h2><p>融资与投放节奏沿用当前计划。'+(state.considerLeverage?'纳入年末负债率约束。':'年末负债率仅供查看。')+'</p></div></div><div class="table-scroll"><table><thead><tr><th>资本</th><th>目标利润</th><th>负债率上限</th><th>自营日均</th><th>预计利润</th><th>年末负债率</th><th>结论</th><th></th></tr></thead><tbody>'+rows.filter((s,i)=>!forward||rows.findIndex(a=>a.capital===s.capital&&a.leverageLimit===s.leverageLimit)===i).map(s=>{
- const r=s.result,t=scenarioState(r);
- return '<tr><td>'+fmt(s.capital)+'</td><td>'+(forward?'—':fmt(s.target))+'</td><td>'+(state.considerLeverage?pct(s.leverageLimit):'不约束')+'</td><td>'+fmt(r.self)+'</td><td>'+fmt(r.profit)+'</td><td>'+pct(r.pointRatio)+'</td><td>'+t.label+'</td><td><button data-scenario-capital="'+s.capital+'" data-scenario-limit="'+s.leverageLimit+'" data-scene-target="'+s.target+'">应用</button></td></tr>';
- }).join('')+'</tbody></table></div></section>';
+ const forward=state.mode==='forward',control=state.considerLeverage!==false;
+ const groups=forward?scaleLevels:targetLevels,limits=control?[.7,.75,.8]:[null];
+ const metrics={self:'自营日均规模',profit:'预计年度利润',turnover:'自营年度发生额',cash:'最低超额备付（负数缺口）',ratio:'年末资产负债率'};
+ const metric=analysisMetric||(forward?'profit':'self');
+ const current=solve(state),baseline=current.ok?current.self:0;
+ analysisRows=invalidDaily.size?[]:buildAnalysis(state);
+ const count=analysisRows.length,passed=analysisRows.filter(s=>s.result.allOK).length;
+ const funding=analysisRows.filter(s=>s.result.ok&&!s.result.fundingOK).length;
+ const leverage=analysisRows.filter(s=>s.result.ok&&s.result.control&&s.result.leverageOK!==true).length;
+ const losses=analysisRows.filter(s=>s.result.ok&&s.result.profit<0).length;
+ const invalid=analysisRows.filter(s=>!s.result.ok).length;
+ const money=v=>Number.isFinite(v)?fmt(v):'—';
+ const display=v=>v===null?'—':metric==='ratio'?pct(v):money(v);
+ const cell=(capital,group,limit)=>{
+   const idx=analysisRows.findIndex(s=>s.capital===capital&&(forward?s.factor===group:s.target===group)&&(!control||s.leverageLimit===limit));
+   if(idx<0)return '<td class="matrix-invalid">请补全参数</td>';
+   const s=analysisRows[idx],r=s.result,st=analysisStatus(r);
+   const full=r.ok?'自营日均 '+money(r.self)+'万元，预计利润 '+money(r.profit)+'万元，最低超额备付 '+money(r.worst.cash)+'万元，年末负债率 '+(r.pointRatio===null?'待定':pct(r.pointRatio))+'，'+st.label:r.errors.map(e=>e.message).join('，');
+   return '<td class="matrix-'+st.kind+'"><button type="button" data-analysis-apply="'+idx+'" title="'+full+'" aria-label="应用资本'+capital+'万元，'+(forward?'投放'+group+'倍':'目标利润'+group+'万元')+'，'+full+'"><strong>'+display(analysisValue(r,metric))+'</strong><small>'+st.label+'</small></button></td>';
+ };
+ const html=`<section class="panel analysis-panel">
+ <div class="analysis-heading"><div><h2>不同场景结果分析矩阵</h2><p>${forward?'当前自营日均 '+money(baseline)+' 万元，以相同日期节奏比较不同投放比例。':'比较不同注册资本、目标利润和年末负债率上限。'}融资及内部、外部债权排期沿用当前输入。</p></div>
+ <label>查看指标 <select data-analysis-metric aria-label="矩阵展示指标">${Object.entries(metrics).map(([k,v])=>'<option value="'+k+'" '+(k===metric?'selected':'')+'>'+v+'</option>').join('')}</select></label></div>
+ <div class="analysis-counts"><span><b>${count}</b> 个场景</span><span class="ok"><b>${passed}</b> 个可行</span><span><b>${funding}</b> 个资金不足</span><span><b>${leverage}</b> 个年末未达标</span><span><b>${losses}</b> 个预计亏损</span>${invalid?'<span>'+invalid+' 个参数无效</span>':''}</div>
+ ${forward&&baseline===0?'<p class="analysis-note">当前自营投放为零，各投放比例结果相同。填写自营规模后即可比较。</p>':''}
+ <div class="table-scroll analysis-table"><table><caption>${metrics[metric]} · ${metric==='ratio'?'百分比':'万元'} · 点击单元格可带入场景核验</caption><thead>
+ <tr><th rowspan="${control?2:1}">注册资本</th>${groups.map(g=>'<th colspan="'+limits.length+'">'+(forward?g+' 倍投放':g+' 万元目标利润')+'</th>').join('')}</tr>
+ ${control?'<tr>'+groups.map(()=>limits.map(l=>'<th>负债率上限 '+pct(l)+'</th>').join('')).join('')+'</tr>':''}
+ </thead><tbody>${capitalLevels.map(c=>'<tr><th scope="row">'+fmt(c/10000,1)+' 亿元</th>'+groups.map(g=>limits.map(l=>cell(c,g,l)).join('')).join('')+'</tr>').join('')}</tbody></table></div>
+ <p class="analysis-note">资金校验始终开启，${control?'年末负债率参与约束':'年末负债率不参与约束'}。绿色表示资金及已启用的负债率约束通过，利润盈亏以数值为准。橙色资金不足，红色年末超限。资金不足与年末未达标可能同时出现，统计可重叠。改变上限不会自动调整融资。</p>
+ </section>`;
+ $('#analysisInline').innerHTML=html;
+ $('#scenariosView').innerHTML=html;
 }
 
 
@@ -247,9 +277,11 @@ function syncDaily(){
    if(input&&input!==document.activeElement&&!invalidDaily.has(key))input.value=Number(state[key].toFixed(8));
  }
 }
-function refresh(){syncDaily();renderResults();if(activeView==='scenarios')renderScenarios();persist();}
+function refresh(){syncDaily();renderResults();renderScenarios();persist();}
 
 document.addEventListener('input',e=>{
+  if(e.target.matches('[data-analysis-metric]')){analysisMetric=e.target.value;renderScenarios();return}
+
   if(e.target.id==='leverageToggle'){state.considerLeverage=e.target.checked;renderParameters();refresh();return}
   const el=e.target.closest('[data-field]');if(!el)return;
   const key=el.dataset.field,nullable=defaults[key]===null;
@@ -261,6 +293,19 @@ document.addEventListener('input',e=>{
   document.querySelectorAll(`[data-preset="${key}"]`).forEach(btn=>{btn.classList.toggle('selected',Number(btn.dataset.value)===state[key]);btn.setAttribute('aria-pressed',String(Number(btn.dataset.value)===state[key]));});
 });
 document.addEventListener('click',e=>{
+  const matrixCell=e.target.closest('[data-analysis-apply]');
+  if(matrixCell){
+    const chosen=analysisRows[+matrixCell.dataset.analysisApply];
+    if(!chosen)return;
+    state.capital=chosen.capital;
+    if(state.considerLeverage)state.leverageLimit=chosen.leverageLimit;
+    if(state.mode==='forward')state.plan=structuredClone(chosen.plan);
+    else state.target=chosen.target;
+    invalidDaily.clear();drawPlan();renderParameters();refresh();
+    location.hash='calculator';$('#resultsColumn').scrollIntoView({behavior:'smooth',block:'start'});
+    toast('已带入所选场景');return;
+  }
+
   const mode=e.target.closest('[data-mode]');
   if(mode){state.mode=mode.dataset.mode;drawPlan();renderParameters();refresh();route();return}
 
@@ -275,8 +320,8 @@ $('#resetDialog').addEventListener('close',()=>{if($('#resetDialog').returnValue
 function exportCSV(){
   const r=solve(state);if(!r.ok){toast('请先补全有效参数');return;}
   const csv=createReportCSV(state);
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='盈策-测算与60场景.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已导出当前测算与全部60种场景');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='盈策-测算与场景分析矩阵.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已导出当前测算及场景分析矩阵');
 }
 $('#exportBtn').addEventListener('click',exportCSV);
 window.addEventListener('hashchange',route);
-renderParameters();renderResults();route();hydrateIcons();
+renderParameters();renderResults();renderScenarios();route();hydrateIcons();

@@ -1,3 +1,4 @@
+import {buildAnalysis,analysisStatus} from './analysis.mjs';
 import {endOf,names} from './plan.mjs';
 import {solve, scenarios} from './model.mjs';
 
@@ -46,6 +47,11 @@ function financialReport(p,r){
  rows.push([],['场景资本','目标利润','上限','自营日均','预测利润','最低超额备付','年末负债率','综合结论']);
  const all=scenarios(p);
  all.filter((s,i)=>p.mode!=='forward'||all.findIndex(a=>a.capital===s.capital&&a.leverageLimit===s.leverageLimit)===i).forEach(s=>{const q=s.result;rows.push([s.capital,p.mode==='forward'?'—':s.target,r.control?s.leverageLimit:'不约束',q.self??'',q.profit??'',q.worst?.cash??'',q.pointRatio??'',q.allOK?'通过':'不可执行'])});
+ rows.push([],['结果分析矩阵'],['注册资本','目标利润','投放比例','负债率上限','自营日均规模','自营年度发生额','预计年度利润','最低超额备付','最紧区间起日','最紧区间截至','年末负债率','结论']);
+ for(const s of buildAnalysis(p)){
+   const q=s.result;
+   rows.push([s.capital,p.mode==='forward'?'—':s.target,p.mode==='forward'?s.factor:'—',r.control?s.leverageLimit:'不约束',q.self??'',q.selfTurnover??'',q.profit??'',q.worst?.cash??'',q.worst?.start??'',q.worst?.end??'',q.pointRatio??'',analysisStatus(q).label]);
+ }
  return '\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
 }
 
