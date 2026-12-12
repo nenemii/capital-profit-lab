@@ -13,10 +13,10 @@ export function sample(p,year=new Date().getFullYear()){
 }
 export function schedule(p,evaluate,validate){
  const modern=p.financeProfile===true, forward=modern&&p.mode==='forward',control=!modern||p.considerLeverage!==false;
- if(modern)p={...p,idleRate:p.separateRates?p.idleRate:p.reserveRate,leverageLimit:control?p.leverageLimit:.99};
+ if(modern)p={...p,idleRate:p.separateRates?p.idleRate:p.reserveRate};
  const {year,rows}=p.plan;
  const first=Date.UTC(year,0,1),last=Date.UTC(year+1,0,1),bounds=new Set([first,last]);
- const issues=validate({...p,pointAssets:null,pointDebt:null,bills:0,loans:0,internal:0,external:0});
+ const issues=validate({...p,leverageLimit:control?p.leverageLimit:.99,pointAssets:null,pointDebt:null,bills:0,loans:0,internal:0,external:0});
  if(!Number.isInteger(year)||year<2000||year>2100)issues.push({message:"测算年度无效"});
  const entries=rows.filter(row=>!modern||row.type!==(forward?'self':'selfActual')).map((row,i)=>{
    if(!Object.hasOwn(names,row.type))issues.push({message:"第 "+(i+1)+" 笔类型无效"});
@@ -78,12 +78,15 @@ export function schedule(p,evaluate,validate){
  }
  const worst=spans.reduce((a,b)=>b.cash<a.cash-1e-7?b:a);
  const dec=spans.at(-1),pointDebt=dec.bills+dec.loans;
- const pointAssets=dec.cash>=-1e-7?dec.use+dec.cash:null;
+ const yearEndAssetSum=dec.margin+dec.reserve+dec.business;
+ const pointAssets=modern?(dec.reserve>=-1e-7&&yearEndAssetSum>0?yearEndAssetSum:null):(dec.cash>=-1e-7?dec.use+dec.cash:null);
  const pointRatio=pointAssets===null?null:pointDebt/pointAssets;
- const leverageOK=pointRatio===null?null:pointRatio<=p.leverageLimit+1e-10;
+ const leverageWithinLimit=pointRatio===null||!Number.isFinite(p.leverageLimit)?null:pointRatio<=p.leverageLimit+1e-10;
+ const leverageOK=control?leverageWithinLimit:null;
  const reserveAvg=spans.reduce((v,s)=>v+s.reserve*s.share,0);
  const r=evaluate({...q,idleRate:0},x),idleIncome=reserveAdjustment(x),fundingOK=worst.cash>=-1e-7;
  return {...r,ok:true,errors:[],q,spans,worst,dec,base,limit,avg,days:(last-first)/day,contribution,
+   yearEndDate:year+'-12-31',yearEndAssetSum,leverageWithinLimit,
    reserveAvg,minimumReserveInterest:minimum(x)*p.reserveRate,excessReserveInterest:idle(x)*p.idleRate,minimumReserveAvg:minimum(x),interestReserveAvg:minimum(x)+idle(x),control,roundtripProfit:profit(x),roundtripError:forward?0:profit(x)-p.target,
    assetsAvg:spans.reduce((v,s)=>v+s.assetTotal*s.share,0),
    idleAvg:idle(x),idleIncome,depositIncome:r.depositIncome+idleIncome,profit:profit(x),

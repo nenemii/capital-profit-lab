@@ -89,10 +89,10 @@ function renderParameters() {
   const sections = {
     goal: () => field('capital','注册资本（实缴）',{help:'第一版暂按全部实缴计入自有资金，可另填其他自有资金。',presets:[[20000,'2亿'],[25000,'2.5亿'],[30000,'3亿'],[35000,'3.5亿'],[40000,'4亿']]}) +
       field('target','年度税前目标利润',{help:'暂按税前利润总额测算。',presets:[[1000,'1000万'],[1500,'1500万'],[2000,'2000万'],[2500,'2500万']]}) +
-      field('leverageLimit','资产负债率上限',{percent:true,unit:'%',help:'作为独立时点约束，不按上限自动增加融资。',presets:[[.7,'70%'],[.75,'75%'],[.8,'80%']]}) +
+      field('leverageLimit','年末资产负债率上限',{percent:true,unit:'%',help:'作为独立时点约束，不按上限自动增加融资。',presets:[[.7,'70%'],[.75,'75%'],[.8,'80%']]}) +
       field('extraEquity','其他自有资金')+
       divider('时点数据核对')+row(field('pointAssets','手工时点总资产',{nullable:true}),field('pointDebt','手工时点总负债',{nullable:true}))+
-      '<p class="parameter-hint">手工数据仅用于对照年末余额。年末管控结果按排期计算。</p>',
+      '<p class="parameter-hint">仅约束 12 月 31 日日终负债率，年中和日均不设负债率上限。手工数据仅用于对照年末余额。年末管控结果按排期计算。</p>',
     funding: () =>
       field('bills','票据融资日均规模')+field('loans','贷款日均规模')+
       '<p class="parameter-hint">日均金额与排期联动，修改金额保留原有日期节奏。</p>'+row(rateField('billRate','票据综合年成本'),rateField('loanRate','贷款年成本')) +
@@ -144,7 +144,7 @@ function renderResults(){
  const product=(label,x,y)=>line(label,n(x)+' × '+rate(y),x*y);
  const step=(id,title,value,body)=>'<details data-step="'+id+'" '+(expanded.has(id)?'open':'')+'><summary><i>0'+id+'</i>'+title+'<strong>'+value+'</strong></summary>'+body+'</details>';
  const avg=r.spans.reduce((v,s)=>v+s.cash*s.share,0);
- const ratio=r.pointComplete?rate(r.pointRatio):'年末缺资，待调整';
+ const ratio=r.pointComplete?rate(r.pointRatio):'年末备付为负，待调整';
  const pass=r.allOK;
  const status=!r.fundingOK?'不可执行 · 存在资金缺口':r.control&&r.leverageOK!==true?'不可执行 · 年末负债率不达标':'计划通过';
  const join=(a,b)=>n(a)+' − '+n(b);
@@ -184,10 +184,10 @@ function renderResults(){
  (!forward?line('正算利润 − 目标利润',join(r.roundtripProfit,p.target),Math.abs(r.roundtripError)<1e-7?0:r.roundtripError):'')+
  '<div class="tools"><button id="crosscheck" '+(forward&&r.profit<0?'disabled':'')+'>'+(forward?(r.profit<0?'预计亏损，调整后可倒算':'将预测利润带入倒算'):'将倒算排期带入利润预测')+'</button></div>')}
  ${step(5,'年末资产负债率',r.control?ratio+' / '+rate(state.leverageLimit):'不参与约束',
- sum('年末负债 = 票据 + 贷款',d.bills,d.loans)+
- sum('年末业务 + 保证金 + 实际备付'+(p.occupied?' + 其他占用':''),d.business,d.margin,d.reserve,...(p.occupied?[p.occupied]:[]))+
- (r.pointComplete?line('年末负债 ÷ 年末资产',n(r.pointDebt)+' ÷ '+n(r.pointAssets),ratio):'<p class="bad">年末缺资，先调整融资或投放。</p>')+
- '<p style="padding:0 22px">当前为本金资金计划。实缴资本固定，利润留存、收入到账和费用支付的具体时点未纳入余额排期。同日回收与续作按日终净额处理。</p>'+(state.pointAssets!==null&&state.pointDebt!==null&&state.pointAssets>0?line('手工参考负债率',n(state.pointDebt)+' ÷ '+n(state.pointAssets),rate(state.pointDebt/state.pointAssets))+line('排期年末资产 − 手工资产',join(r.pointAssets??NaN,state.pointAssets),(r.pointAssets??NaN)-state.pointAssets)+line('排期年末负债 − 手工负债',join(r.pointDebt,state.pointDebt),r.pointDebt-state.pointDebt):'')+line('本次是否纳入约束',r.control?'开启':'关闭',r.control?(r.leverageOK===true?'达标':'不达标'):'仅供查看，不影响通过判定')+
+ line('唯一管控时点',r.yearEndDate+' 日终','年中、日均不约束负债率')+sum('年末负债 = 票据 + 贷款',d.bills,d.loans)+
+ sum('年末资产 = 保证金 + 实际备付 + 业务投放',d.margin,d.reserve,d.business)+
+ (r.pointComplete?line('年末负债 ÷ 年末资产',n(r.pointDebt)+' ÷ '+n(r.pointAssets),ratio):'<p class="bad">年末实际备付为负，先解决缺口后再核验负债率。</p>')+
+ '<p style="padding:0 22px">开关仅决定年末负债率是否影响可行性，全年资金校验始终开启。其他资金占用参与资金检查，不计入本次负债率分母。当前为本金资金计划。实缴资本固定，利润留存、收入到账和费用支付的具体时点未纳入余额排期。同日回收与续作按日终净额处理。</p>'+(state.pointAssets!==null&&state.pointDebt!==null&&state.pointAssets>0?line('手工参考负债率',n(state.pointDebt)+' ÷ '+n(state.pointAssets),rate(state.pointDebt/state.pointAssets))+line('排期年末资产 − 手工资产',join(r.pointAssets??NaN,state.pointAssets),(r.pointAssets??NaN)-state.pointAssets)+line('排期年末负债 − 手工负债',join(r.pointDebt,state.pointDebt),r.pointDebt-state.pointDebt):'')+line('本次是否纳入约束',r.control?'开启':'关闭',r.control?(r.leverageOK===true?'达标':'不达标'):'仅供查看，不影响通过判定')+
  (r.limit>=0?line('当前排期资金可支撑的自营日均上限','每个投放区间可用额 ÷ 投放倍数，取最小值',r.limit)+line('资金约束下最高利润','比较零投放与满额投放',r.maxFunded):'<p class="bad">零自营投放也存在资金不足。</p>'))}
  </section>`;
  out.querySelectorAll('details').forEach(el=>el.ontoggle=()=>{if(!el.isConnected)return;expanded[el.open?'add':'delete'](+el.dataset.step);$('#expand').textContent=expanded.size===5?'全部收起':'全部展开'});
@@ -247,7 +247,7 @@ function renderScenarios(){
  <tr><th rowspan="${control?2:1}">注册资本</th>${groups.map(g=>'<th colspan="'+limits.length+'">'+(forward?g+' 倍投放':g+' 万元目标利润')+'</th>').join('')}</tr>
  ${control?'<tr>'+groups.map(()=>limits.map(l=>'<th>负债率上限 '+pct(l)+'</th>').join('')).join('')+'</tr>':''}
  </thead><tbody>${capitalLevels.map(c=>'<tr><th scope="row">'+fmt(c/10000,1)+' 亿元</th>'+groups.map(g=>limits.map(l=>cell(c,g,l)).join('')).join('')+'</tr>').join('')}</tbody></table></div>
- <p class="analysis-note">资金校验始终开启，${control?'年末负债率参与约束':'年末负债率不参与约束'}。绿色表示资金及已启用的负债率约束通过，利润盈亏以数值为准。橙色资金不足，红色年末超限。资金不足与年末未达标可能同时出现，统计可重叠。改变上限不会自动调整融资。</p>
+ <p class="analysis-note">资金校验始终开启，${control?'仅 12 月 31 日日终负债率参与约束':'年末负债率不参与约束'}。绿色表示资金及已启用的负债率约束通过，利润盈亏以数值为准。橙色资金不足，红色年末超限。资金不足与年末未达标可能同时出现，统计可重叠。改变上限不会自动调整融资。</p>
  </section>`;
  $('#analysisInline').innerHTML=html;
  $('#scenariosView').innerHTML=html;
