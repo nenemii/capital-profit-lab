@@ -9,38 +9,54 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./refinements.css">
   <script type="module" src="./app.mjs"></script>
-</head>
+<style>
+.audit{font-variant-numeric:tabular-nums;overflow:hidden;color:#193648}
+.answer,.tools,.audit summary,.calc{display:flex;align-items:center;gap:12px;padding:16px 22px}
+.answer{background:#113445;color:#fff;justify-content:space-between;line-height:2;font-size:14px;flex-wrap:wrap}
+.answer h2{color:white;font-size:30px;line-height:1.5;letter-spacing:0}
+.answer .bad{color:#ffbc95}.audit p.bad{color:#a43417;margin:12px 22px}
+.tools b{margin-right:auto}.audit button{font:inherit;color:#076759;background:#eef7f5;border:0;padding:6px 10px;border-radius:7px;cursor:pointer}
+.audit details>button{margin:12px 22px}
+.audit summary{cursor:pointer;border-top:1px solid #dbe5ea;font-weight:600;list-style:none}
+.audit summary:hover,.audit details[open] summary{background:#f0f8f7}
+.audit summary i{font:600 13px monospace;color:#52817b}
+.audit summary strong{margin-left:auto;text-align:right;color:#086659}
+.audit summary:after{content:'＋'}.audit details[open] summary:after{content:'−'}
+.calc{display:grid;grid-template-columns:1fr 1.6fr auto;font-size:13px;padding-block:11px;border-bottom:1px solid #eff3f5}
+.calc span{color:#546b79}.calc code{font:inherit}.calc b{text-align:right}.calc:last-child{color:#006758;background:#fafcfc}
+.audit *{overflow-wrap:anywhere;min-width:0}
+@media(max-width:1150px){.calc{grid-template-columns:1fr auto}.calc span{grid-column:1/-1}.tools,.calc,.audit summary{padding:12px;gap:7px;font-size:13px}.audit summary{flex-wrap:wrap}.audit summary strong{max-width:45%}}
+</style></head>
 <body>
   <a class="skip-link" href="#main">跳至测算内容</a>
   <aside class="sidebar">
-    <a class="brand" href="#calculator" aria-label="盈策首页"><span class="brand-mark">盈</span><span>盈策<small>CAPITAL LAB</small></span></a>
-    <div class="side-label">测算工作台</div>
+    <a class="brand" href="#calculator" aria-label="盈策首页"><span class="brand-mark">盈</span><span>盈策</span></a>
+    
     <nav aria-label="主要导航">
       <a href="#calculator" data-nav="calculator"><span data-icon="dashboard"></span>利润倒算</a>
       <a href="#scenarios" data-nav="scenarios"><span data-icon="grid"></span>场景对比<span class="nav-count">60</span></a>
-      <a href="#method" data-nav="method"><span data-icon="book"></span>计算口径</a>
+
     </nav>
-    <div class="side-bottom"><span class="mini-line"></span><strong>让每一个目标有据可算</strong><p>业务规模 · 资金配置 · 年度利润</p><span class="version">第一版 / V1.0</span></div>
+
   </aside>
   <div class="workspace">
-    <header class="topbar"><div class="breadcrumbs">测算工作台 <span>/</span> <strong id="breadcrumb">利润倒算</strong></div><div class="top-actions"><span class="save-state" id="saveState">当前浏览器自动保存</span><span class="avatar">策</span></div></header>
+
     <main id="main" tabindex="-1">
-      <section class="page-head"><div><div class="eyebrow">BUSINESS SCALE PLANNING</div><h1 id="pageTitle">利润目标测算</h1><p id="pageSubtitle">设定目标与融资配置，推演所需自营业务规模。</p></div><div class="head-actions"><button class="button secondary" id="resetBtn"><span data-icon="reset"></span>重置参数</button><button class="button primary" id="exportBtn"><span data-icon="download"></span>导出测算</button></div></section>
-      <div class="assumption-ribbon"><span class="ribbon-icon" data-icon="info"></span><span>年度税前利润 · 业务及融资采用日均规模 · 负债率按独立时点数据校验</span><a href="#method">查看口径</a></div>
+      <section class="page-head"><div><h1 id="pageTitle">利润目标测算</h1></div><div class="head-actions"><button class="button secondary" id="resetBtn"><span data-icon="reset"></span>重置参数</button><button class="button primary" id="exportBtn"><span data-icon="download"></span>导出测算</button></div></section>
       <section id="calculatorView" class="view">
         <div class="dashboard-grid">
           <section class="panel input-panel" aria-label="测算参数">
             <div class="panel-heading"><h2>测算条件</h2><span class="subtle-tag">金额：万元</span></div>
             <div class="input-tabs" role="tablist" aria-label="参数分类"><button role="tab" aria-selected="true" id="tab-goal" aria-controls="parameterBody" data-input-tab="goal">目标</button><button role="tab" aria-selected="false" id="tab-funding" aria-controls="parameterBody" data-input-tab="funding">融资</button><button role="tab" aria-selected="false" id="tab-business" aria-controls="parameterBody" data-input-tab="business">业务</button><button role="tab" aria-selected="false" id="tab-cost" aria-controls="parameterBody" data-input-tab="cost">费用</button></div>
             <div id="parameterBody" role="tabpanel" aria-labelledby="tab-goal"></div>
-            <div class="panel-bottom"><span data-icon="spark"></span><span>修改参数后，结果实时更新</span></div>
+
           </section>
           <div class="results-column" id="resultsColumn" aria-live="polite"></div>
         </div>
       </section>
       <section id="scenariosView" class="view" hidden></section>
-      <section id="methodView" class="view" hidden></section>
-      <footer class="page-footer"><span>盈策 · 业务规模测算</span><span>所有金额均为人民币万元，结果保留两位小数</span></footer>
+
+
     </main>
   </div>
   <div class="toast" id="toast" role="status" hidden></div>
