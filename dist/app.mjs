@@ -38,7 +38,7 @@ const planBox=$('#plan');
 function drawPlan(){
  const {year,rows}=state.plan;
  const forward=state.mode==='forward',visible=e=>e.type!==(forward?'self':'selfActual')&&(!state.plan.auto||forward||e.type!=='self');
- planBox.innerHTML=`<summary>${year} 年融资与投放计划 · ${rows.filter(visible).length} 笔　<span>编辑排期</span></summary>
+ planBox.innerHTML=`<h2 class="plan-heading">${year} 年融资与投放计划 <small>${rows.filter(visible).length} 笔</small></h2>
  <div class="editor"><label>测算年度 <select id="year">${Array.from({length:21},(_,i)=>2020+i).map(y=>'<option '+(year===y?'selected':'')+'>'+y+'</option>').join('')}</select></label>
  <p>起日计入，到期或回收日不计。票据 6 个月，贷款 1 年。跨年存量填原起日。切换年度保留原日期。</p>
  ${forward?'':'<label><input type="checkbox" id="autoPlan"'+(state.plan.auto?' checked':'')+'> 按各期可用资金比例安排自营投放</label>'}
@@ -87,7 +87,7 @@ function renderParameters() {
     goal: () => field('capital','注册资本（实缴）',{help:'第一版暂按全部实缴计入自有资金，可另填其他自有资金。',presets:[[20000,'2亿'],[25000,'2.5亿'],[30000,'3亿'],[35000,'3.5亿'],[40000,'4亿']]}) +
       (state.mode==='reverse'?field('target','年度税前目标利润',{help:'暂按税前利润总额测算。',presets:[[1000,'1000万'],[1500,'1500万'],[2000,'2000万'],[2500,'2500万']]}):'') +
       (state.considerLeverage?field('leverageLimit','资产负债率上限',{percent:true,unit:'%',help:'作为独立时点约束，不按上限自动增加融资。',presets:[[.7,'70%'],[.75,'75%'],[.8,'80%']]}):'') +
-      '<button type="button" class="button secondary" id="openPlan">编辑融资与投放计划</button>',
+      '',
     funding: () =>
       row(rateField('billRate','票据综合年成本'),rateField('loanRate','贷款年成本')) +
       divider('开票配套保证金') + row(rateField('marginRatio','保证金比例'),rateField('marginRate','保证金年利率')) +
@@ -103,9 +103,10 @@ function renderParameters() {
       divider('最低备付要求') + row(field('reserve','最低备付要求'),rateField('reserveRate','备付资金年利率')) + field('occupied','其他资金占用') +
       '',
   };
-  $('#parameterBody').innerHTML = sections[activeTab]();
-  $('#parameterBody').setAttribute('aria-labelledby','tab-'+activeTab);
-  document.querySelectorAll('[data-input-tab]').forEach(el=>el.setAttribute('aria-selected',String(el.dataset.inputTab===activeTab)));
+  const titles={goal:'基础条件',funding:'融资条件',business:'业务条件',cost:'费用与备付'};
+  $('#parameterBody').innerHTML=Object.entries(sections).map(([key,render])=>'<section class="parameter-section" aria-labelledby="section-'+key+'"><h3 id="section-'+key+'">'+titles[key]+'</h3>'+render()+'</section>').join('');
+
+
   showErrors(solve(state));
 }
 
@@ -241,17 +242,10 @@ document.addEventListener('click',e=>{
   const mode=e.target.closest('[data-mode]');
   if(mode){state.mode=mode.dataset.mode;drawPlan();renderParameters();refresh();route();return}
 
-  if(e.target.id==='openPlan'){planBox.open=true;planBox.scrollIntoView();return}
-  const tab=e.target.closest('[data-input-tab]');if(tab){activeTab=tab.dataset.inputTab;renderParameters();return;}
   const preset=e.target.closest('[data-preset]');if(preset){state[preset.dataset.preset]=Number(preset.dataset.value);renderParameters();refresh();return;}
   const switchTab=e.target.closest('[data-switch-tab]');if(switchTab){e.preventDefault();activeTab=switchTab.dataset.switchTab;renderParameters();$('#input-bills')?.focus();return;}
   const target=e.target.closest('[data-target]');if(target){selectedTarget=Number(target.dataset.target);renderScenarios();return;}
   const scene=e.target.closest('[data-scenario-capital]');if(scene){state.capital=Number(scene.dataset.scenarioCapital);state.leverageLimit=Number(scene.dataset.scenarioLimit);state.target=Number(scene.dataset.sceneTarget);activeTab='goal';renderParameters();refresh();location.hash='calculator';window.scrollTo({top:0,behavior:'smooth'});toast('已应用所选场景，融资配置保持当前输入');return;}
-});
-document.addEventListener('keydown',e=>{
-  const tab=e.target.closest('[data-input-tab]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
-  e.preventDefault();const tabs=[...document.querySelectorAll('[data-input-tab]')];let idx=tabs.indexOf(tab);
-  idx=e.key==='Home'?0:e.key==='End'?3:(idx+(e.key==='ArrowRight'?1:3))%4;tabs[idx].click();tabs[idx].focus();
 });
 $('#resetBtn').addEventListener('click',()=>$('#resetDialog').showModal());
 $('#resetDialog').addEventListener('close',()=>{if($('#resetDialog').returnValue!=='confirm')return;state={...defaults,occupied:0,financeProfile:true,mode:'reverse',considerLeverage:true,plan:sample(defaults)};drawPlan();activeTab='goal';renderParameters();refresh();route();toast('已恢复初始示例参数');});

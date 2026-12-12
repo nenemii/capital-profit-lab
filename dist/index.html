@@ -40,6 +40,16 @@
 .results-column,.dashboard-grid,#calculatorView{min-width:0}
 .audit .table-scroll{max-height:340px}
 .modebar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px;margin-bottom:16px;flex-wrap:wrap}.modebar button{padding:10px 14px;border:0;background:#eef5f5;color:#244953;cursor:pointer;border-radius:7px;font:inherit}.modebar button.active{background:#126e60;color:white}.modebar label{font-size:14px;display:flex;align-items:center;gap:8px}.modebar input{width:17px;height:17px}
+
+.dashboard-grid{display:flex;flex-direction:column;gap:20px}
+.input-panel,.results-column{width:100%;min-width:0}
+#parameterBody{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding:8px 22px 22px;min-height:0}
+.parameter-section{min-width:0}.parameter-section>h3{margin:0 0 18px;font-size:16px;color:#126e60;border-bottom:1px solid #e0ebe9;padding-bottom:12px}
+.parameter-section .field-row{grid-template-columns:1fr}
+.parameter-section .group-title{font-size:13px}
+#plan{margin:0;width:100%;min-width:0}.plan-heading{font-size:17px;margin:0}.plan-heading small{font-weight:400;font-size:13px;color:#617b89;margin-left:10px}
+@media(max-width:1150px){#parameterBody{grid-template-columns:repeat(2,minmax(0,1fr))}.parameter-section .field-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#parameterBody{grid-template-columns:1fr;gap:22px;padding:8px 20px 20px}.parameter-section .field-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body>
   <a class="skip-link" href="#main">跳至测算内容</a>
@@ -59,13 +69,13 @@
       <section class="page-head"><div><h1 id="pageTitle">公司财务测算</h1><p>用于年度利润预测与业务规模规划，全年资金平衡始终校验。</p></div><div class="head-actions"><button class="button secondary" id="resetBtn"><span data-icon="reset"></span>重置参数</button><button class="button primary" id="exportBtn"><span data-icon="download"></span>导出测算</button></div></section>
       <section id="calculatorView" class="view">
         <div class="modebar panel"><div role="group" aria-label="测算方向"><button data-mode="reverse">目标利润 → 业务规模</button><button data-mode="forward">业务规模 → 利润预测</button></div><label><input type="checkbox" id="leverageToggle" checked> 管控年末资产负债率</label></div>
-        <details id="plan"  class="panel"></details><div class="dashboard-grid">
+        <div class="dashboard-grid">
           <section class="panel input-panel" aria-label="测算参数">
             <div class="panel-heading"><h2>测算条件</h2><span class="subtle-tag">金额：万元</span></div>
-            <div class="input-tabs" role="tablist" aria-label="参数分类"><button role="tab" aria-selected="true" id="tab-goal" aria-controls="parameterBody" data-input-tab="goal">目标</button><button role="tab" aria-selected="false" id="tab-funding" aria-controls="parameterBody" data-input-tab="funding">融资</button><button role="tab" aria-selected="false" id="tab-business" aria-controls="parameterBody" data-input-tab="business">业务</button><button role="tab" aria-selected="false" id="tab-cost" aria-controls="parameterBody" data-input-tab="cost">费用</button></div>
-            <div id="parameterBody" role="tabpanel" aria-labelledby="tab-goal"></div>
+            <div id="parameterBody"></div>
 
           </section>
+          <section id="plan" class="panel"></section>
           <div class="results-column" id="resultsColumn" aria-live="polite"></div>
         </div>
       </section>
