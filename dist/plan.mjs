@@ -13,7 +13,7 @@ export function sample(p,year=new Date().getFullYear()){
 }
 export function schedule(p,evaluate,validate){
  const modern=p.financeProfile===true, forward=modern&&p.mode==='forward',control=!modern||p.considerLeverage!==false;
- if(modern)p={...p,extraEquity:0,idleRate:p.reserveRate,leverageLimit:control?p.leverageLimit:.99};
+ if(modern)p={...p,idleRate:p.separateRates?p.idleRate:p.reserveRate,leverageLimit:control?p.leverageLimit:.99};
  const {year,rows}=p.plan;
  const first=Date.UTC(year,0,1),last=Date.UTC(year+1,0,1),bounds=new Set([first,last]);
  const issues=validate({...p,pointAssets:null,pointDebt:null,bills:0,loans:0,internal:0,external:0});
@@ -55,8 +55,10 @@ export function schedule(p,evaluate,validate){
    else if(s.factor)limit=Math.min(limit,Math.max(0,s.room)/s.factor);
  }
  if(!avg.self&&limit>=0)limit=0;
- const idle=x=>spans.reduce((v,s)=>v+s.share*Math.max(0,s.room-x*s.factor+(modern?p.reserve:0)),0)-(modern?p.reserve:0);
- const profit=x=>base+contribution*x+idle(x)*p.idleRate;
+ const idle=x=>spans.reduce((v,s)=>v+s.share*Math.max(0,s.room-x*s.factor),0);
+ const minimum=x=>modern?spans.reduce((v,s)=>v+s.share*Math.min(p.reserve,Math.max(0,p.reserve+s.room-x*s.factor)),0):p.reserve;
+ const reserveAdjustment=x=>idle(x)*p.idleRate+(minimum(x)-p.reserve)*p.reserveRate;
+ const profit=x=>base+contribution*x+reserveAdjustment(x);
  let x=forward?avg.self:0;
  if(!forward&&profit(0)<p.target-1e-8){
    if(!avg.self)return fail(p.plan.auto?'没有可用于自营投放的资金，请调整融资或固定占用':'请至少为一个投放区间设置正的自营权重');
@@ -80,12 +82,38 @@ export function schedule(p,evaluate,validate){
  const pointRatio=pointAssets===null?null:pointDebt/pointAssets;
  const leverageOK=pointRatio===null?null:pointRatio<=p.leverageLimit+1e-10;
  const reserveAvg=spans.reduce((v,s)=>v+s.reserve*s.share,0);
- const r=evaluate({...q,idleRate:0},x),idleIncome=idle(x)*p.idleRate,fundingOK=worst.cash>=-1e-7;
+ const r=evaluate({...q,idleRate:0},x),idleIncome=reserveAdjustment(x),fundingOK=worst.cash>=-1e-7;
  return {...r,ok:true,errors:[],q,spans,worst,dec,base,limit,avg,days:(last-first)/day,contribution,
-   reserveAvg,interestReserveAvg:p.reserve+idle(x),control,roundtripProfit:profit(x),roundtripError:forward?0:profit(x)-p.target,
+   reserveAvg,minimumReserveInterest:minimum(x)*p.reserveRate,excessReserveInterest:idle(x)*p.idleRate,minimumReserveAvg:minimum(x),interestReserveAvg:minimum(x)+idle(x),control,roundtripProfit:profit(x),roundtripError:forward?0:profit(x)-p.target,
    assetsAvg:spans.reduce((v,s)=>v+s.assetTotal*s.share,0),
    idleAvg:idle(x),idleIncome,depositIncome:r.depositIncome+idleIncome,profit:profit(x),
    zeroProfit:profit(0),limitProfit:limit<0?null:profit(limit),maxFunded:limit<0?null:Math.max(profit(0),profit(limit)),fundingOK,pointAssets,pointDebt,pointRatio,pointComplete:pointRatio!==null,
    leverageOK,allOK:fundingOK&&(!control||leverageOK===true),selfTurnover:x*p.selfTurns,totalBusiness:x+q.internal+q.external};
+}
+
+
+export function planAverage(plan,type){
+ const first=Date.UTC(plan.year,0,1),last=Date.UTC(plan.year+1,0,1);
+ return plan.rows.filter(e=>e.type===type).reduce((v,e)=>{
+   const start=Math.max(first,Date.parse(e.start)),end=Math.min(last,Date.parse(endOf(e)));
+   return v+(end>start?e.value*(end-start)/(last-first):0);
+ },0);
+}
+export function setPlanAverage(plan,type,value){
+ if(!Number.isFinite(value)||value<0)return false;
+ const before=planAverage(plan,type);
+ const first=Date.UTC(plan.year,0,1),last=Date.UTC(plan.year+1,0,1);
+ const active=plan.rows.filter(e=>e.type===type&&Date.parse(e.start)<last&&Date.parse(endOf(e))>first);
+ if(before>0){for(const e of active)e.value*=value/before}
+ else if(active.length){
+   for(const e of active)e.value=0;
+   const e=active[0],share=(Math.min(last,Date.parse(endOf(e)))-Math.max(first,Date.parse(e.start)))/(last-first);
+   e.value=value/share;
+ }else{
+   const begin=plan.year+'-01-01',finish=(plan.year+1)+'-01-01';
+   if(type==='bills')plan.rows.push({type,start:begin,value},{type,start:plan.year+'-07-01',value});
+   else plan.rows.push({type,start:begin,end:finish,value});
+ }
+ return true;
 }
 

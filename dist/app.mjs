@@ -1,4 +1,4 @@
-import {sample,endOf,names,term} from './plan.mjs';
+import {sample,endOf,names,term,planAverage,setPlanAverage} from './plan.mjs';
 import { createReportCSV } from './report.mjs';
 import { defaults, solve, evaluate, scenarios } from './model.mjs';
 
@@ -30,10 +30,11 @@ try {
     if (typeof saved.parameters[k] === 'number' && Number.isFinite(saved.parameters[k]) || saved.parameters[k] === null && defaults[k] === null) state[k] = saved.parameters[k];
 } catch { /* A fresh session starts from the displayed example. */ }
 
-state.financeProfile=true;state.mode='reverse';state.considerLeverage=true;state.extraEquity=0;state.occupied=0;
-try{const old=JSON.parse(localStorage.getItem(storageKey));if(old?.parameters?.financeProfile){state.mode=old.parameters.mode||'reverse';state.considerLeverage=old.parameters.considerLeverage!==false;state.occupied=old.parameters.occupied??0}}catch{}
+state.financeProfile=true;state.mode='reverse';state.considerLeverage=true;state.occupied=0;state.separateRates=true;state.selfScale=0;
+try{const old=JSON.parse(localStorage.getItem(storageKey));if(old?.parameters?.financeProfile){state.mode=old.parameters.mode||'reverse';state.considerLeverage=old.parameters.considerLeverage!==false;state.occupied=old.parameters.occupied??0;state.idleRate=old.parameters.separateRates?old.parameters.idleRate:state.reserveRate}}catch{}
 state.plan=sample(state);
 try{const old=JSON.parse(localStorage.getItem(storageKey));if(old?.parameters?.plan)state.plan=old.parameters.plan}catch{}
+const invalidDaily=new Set();
 const planBox=$('#plan');
 function drawPlan(){
  const {year,rows}=state.plan;
@@ -72,35 +73,39 @@ function ledger(r,n,m){
 }
 
 
-drawPlan();
-function field(key, label, { unit = '万元', help = '', percent = false, presets = null, nullable = false, step = 'any' } = {}) {
+syncDaily();drawPlan();
+function field(key, label, { unit = '万元', help = '', percent = false, presets = null, nullable = false, step = 'any',readonly=false } = {}) {
   const value = state[key] === null ? '' : Number((state[key] * (percent ? 100 : 1)).toFixed(8));
   const choices = presets ? `<div class="presets">${presets.map(([v,t])=>`<button type="button" data-preset="${key}" data-value="${v}" class="${state[key]===v?'selected':''}" aria-pressed="${state[key]===v}">${t}</button>`).join('')}</div>` : '';
-  return `<div class="field"><label for="input-${key}">${label}</label><div class="input-wrap"><input id="input-${key}" type="number" inputmode="decimal" min="0" step="${step}" data-field="${key}" data-percent="${percent}" value="${value}" ${nullable?'placeholder="填写时点余额"':''} aria-describedby="error-${key}"><span class="input-unit">${unit}</span></div>${choices}<div class="field-error" id="error-${key}" hidden></div></div>`;
+  return `<div class="field"><label for="input-${key}">${label}</label><div class="input-wrap"><input id="input-${key}" type="number" inputmode="decimal" min="0" step="${step}" ${readonly?'readonly aria-readonly="true"':''} data-field="${key}" data-percent="${percent}" value="${value}" ${nullable?'placeholder="填写时点余额"':''} aria-describedby="error-${key}"><span class="input-unit">${unit}</span></div>${choices}<div class="field-error" id="error-${key}" hidden></div></div>`;
 }
 const row = (a,b) => `<div class="field-row">${a}${b}</div>`;
 const rateField = (key,label,help='')=>field(key,label,{percent:true,unit:'%',help});
 const divider = title => `<div class="divider"></div><h3 class="group-title">${icon('wallet')}${title}</h3>`;
 
 function renderParameters() {
+  syncDaily();
   const sections = {
     goal: () => field('capital','注册资本（实缴）',{help:'第一版暂按全部实缴计入自有资金，可另填其他自有资金。',presets:[[20000,'2亿'],[25000,'2.5亿'],[30000,'3亿'],[35000,'3.5亿'],[40000,'4亿']]}) +
-      (state.mode==='reverse'?field('target','年度税前目标利润',{help:'暂按税前利润总额测算。',presets:[[1000,'1000万'],[1500,'1500万'],[2000,'2000万'],[2500,'2500万']]}):'') +
-      (state.considerLeverage?field('leverageLimit','资产负债率上限',{percent:true,unit:'%',help:'作为独立时点约束，不按上限自动增加融资。',presets:[[.7,'70%'],[.75,'75%'],[.8,'80%']]}):'') +
-      '',
+      field('target','年度税前目标利润',{help:'暂按税前利润总额测算。',presets:[[1000,'1000万'],[1500,'1500万'],[2000,'2000万'],[2500,'2500万']]}) +
+      field('leverageLimit','资产负债率上限',{percent:true,unit:'%',help:'作为独立时点约束，不按上限自动增加融资。',presets:[[.7,'70%'],[.75,'75%'],[.8,'80%']]}) +
+      field('extraEquity','其他自有资金')+
+      divider('时点数据核对')+row(field('pointAssets','手工时点总资产',{nullable:true}),field('pointDebt','手工时点总负债',{nullable:true}))+
+      '<p class="parameter-hint">手工数据仅用于对照年末余额。年末管控结果按排期计算。</p>',
     funding: () =>
-      row(rateField('billRate','票据综合年成本'),rateField('loanRate','贷款年成本')) +
+      field('bills','票据融资日均规模')+field('loans','贷款日均规模')+
+      '<p class="parameter-hint">日均金额与排期联动，修改金额保留原有日期节奏。</p>'+row(rateField('billRate','票据综合年成本'),rateField('loanRate','贷款年成本')) +
       divider('开票配套保证金') + row(rateField('marginRatio','保证金比例'),rateField('marginRate','保证金年利率')) +
       '',
-    business: () => '<h3 class="group-title">'+icon('chart')+'自营业务</h3>' +
+    business: () => '<h3 class="group-title">'+icon('chart')+'自营业务</h3>' + field('selfScale',state.mode==='forward'?'自营业务日均规模':'自营日均规模（倒算结果）',{readonly:state.mode!=='forward'})+
       row(rateField('selfRate','含税年化收益率'),field('selfTurns','年周转次数',{unit:'次'})) +
-      divider('内部债权') + row(rateField('internalRate','含税年化收益率'),field('internalTurns','年周转次数',{unit:'次'})) +
-      divider('外部债权') + row(rateField('externalRate','含税年化收益率'),field('externalTurns','年周转次数',{unit:'次'})) +
+      divider('内部债权') + field('internal','内部债权日均规模')+row(rateField('internalRate','含税年化收益率'),field('internalTurns','年周转次数',{unit:'次'})) +
+      divider('外部债权') + field('external','外部债权日均规模')+row(rateField('externalRate','含税年化收益率'),field('externalTurns','年周转次数',{unit:'次'})) +
       '',
     cost: () => row(field('staff','年度人工成本'),field('otherCost','年度其他费用')) +
       rateField('stampRate','印花税综合测算系数','沿用原表0.06%，按业务日均规模 × 年周转次数计算，仅作可调测算参数。') +
       field('taxDivisor','含税收益折算系数',{unit:'倍',help:'沿用原表1.13，暂统一用于三类业务收益；不代表已核实的各业务税务处理。'}) +
-      divider('最低备付要求') + row(field('reserve','最低备付要求'),rateField('reserveRate','备付资金年利率')) + field('occupied','其他资金占用') +
+      divider('最低备付要求') + row(field('reserve','最低备付要求'),rateField('reserveRate','备付资金年利率')) + field('occupied','其他资金占用') + rateField('idleRate','剩余资金年收益率') +
       '',
   };
   const titles={goal:'基础条件',funding:'融资条件',business:'业务条件',cost:'费用与备付'};
@@ -123,7 +128,12 @@ let precise=false, expanded=new Set([3,5]);
 function zeroStamp(p){return (p.internal*p.internalTurns+p.external*p.externalTurns)*p.stampRate}
 function renderResults(){
  const r=solve(state),out=$('#resultsColumn');
- showErrors(r);$('#exportBtn').disabled=!r.ok;
+ showErrors(r);$('#exportBtn').disabled=!r.ok||invalidDaily.size>0;
+ if(invalidDaily.size){
+   for(const key of invalidDaily){const e=$('#error-'+key),i=$('#input-'+key);if(e){e.hidden=false;e.textContent='请填写不小于 0 的有效规模'}if(i)i.setAttribute('aria-invalid','true')}
+   out.innerHTML='<section class="panel empty-state"><h2>请补全有效的日均规模</h2></section>';return;
+ }
+
  if(!r.ok){out.innerHTML='<section class="panel empty-state"><h2>请调整测算条件</h2>'+r.errors.map(e=>'<p>'+e.message+'</p>').join('')+'</section>';return}
  const p=r.q,w=r.worst,d=r.dec,forward=state.mode==='forward';
  const n=x=>Number.isFinite(x)?x.toLocaleString('zh-CN',{maximumFractionDigits:precise?12:6}):'—';
@@ -149,7 +159,7 @@ function renderResults(){
  line('自营投放日均','各区间自营余额 × 天数求和 ÷ '+r.days,r.self)+
  line('实际备付日均','各区间备付余额 × 天数求和 ÷ '+r.days,r.reserveAvg))}
  ${step(2,'先核对资金等式',r.fundingOK?'全年充足':'存在缺口',
- sum('日均资金来源',p.capital,p.bills,p.loans)+
+ sum('日均资金来源',p.capital,...(p.extraEquity?[p.extraEquity]:[]),p.bills,p.loans)+
  sum('日均资产占用',r.totalBusiness,r.margin,r.reserveAvg,...(p.occupied?[p.occupied]:[]))+
  line('日均左右差额',join(r.assetsAvg,r.source),Math.abs(r.assetsAvg-r.source)<1e-7?0:r.assetsAvg-r.source)+
  line('最紧区间实际备付',n(w.source)+' − '+n(w.business)+' − '+n(w.margin)+(p.occupied?' − '+n(p.occupied):''),w.reserve)+
@@ -159,13 +169,13 @@ function renderResults(){
  forward?line('自营日均规模','('+r.spans.map(s=>n(s.scale)+' × '+s.days).join(' + ')+') ÷ '+r.days,r.self):
  line('自营净贡献率',rate(p.selfRate)+' ÷ '+n(p.taxDivisor)+' − '+n(p.selfTurns)+' × '+rate(p.stampRate),rate(r.contribution))+
  line('基础利润',n(r.internalIncome)+' + '+n(r.externalIncome)+' + '+n(r.marginIncome)+' + '+n(p.reserve*p.reserveRate)+' − '+n(r.financingCost)+' − '+n(r.fixedCost)+' − '+n(zeroStamp(p)),r.base)+
- product('超过最低备付部分利息',r.idleAvg,p.reserveRate)+
+ product('超过最低备付部分利息',r.idleAvg,p.idleRate)+
  line('所需自营贡献',n(p.target)+' − ('+n(r.base)+') − '+n(r.idleIncome),p.target-r.base-r.idleIncome)+
  (r.self===0?line('无需新增自营','零投放利润已达到目标',0):line('自营日均规模',n(p.target-r.base-r.idleIncome)+' ÷ '+rate(r.contribution),r.self))+
  '<p style="padding:0 22px">备付利息随投放变化，系统联立求解。倒算不会自动增加融资。</p>')}
  ${step(4,'代入收入与成本复核',m(r.profit),
  ['self','internal','external'].map(k=>line({self:'自营',internal:'内部债权',external:'外部债权'}[k]+'收益',n(k==='self'?r.self:p[k])+' × '+rate(p[k+'Rate'])+' ÷ '+n(p.taxDivisor),r[k+'Income'])).join('')+
- product('保证金利息',r.margin,p.marginRate)+product('实际备付利息',r.interestReserveAvg,p.reserveRate)+
+ product('保证金利息',r.margin,p.marginRate)+product('最低备付部分利息',r.minimumReserveAvg,p.reserveRate)+product('超过最低备付部分利息',r.idleAvg,p.idleRate)+
  product('票据融资成本',p.bills,p.billRate)+product('贷款融资成本',p.loans,p.loanRate)+
  line('年度业务发生额',n(r.self)+' × '+n(p.selfTurns)+' + '+n(p.internal)+' × '+n(p.internalTurns)+' + '+n(p.external)+' × '+n(p.externalTurns),r.turnover)+
  product('印花税',r.turnover,p.stampRate)+sum('固定费用',p.staff,p.otherCost)+
@@ -176,7 +186,7 @@ function renderResults(){
  sum('年末负债 = 票据 + 贷款',d.bills,d.loans)+
  sum('年末业务 + 保证金 + 实际备付'+(p.occupied?' + 其他占用':''),d.business,d.margin,d.reserve,...(p.occupied?[p.occupied]:[]))+
  (r.pointComplete?line('年末负债 ÷ 年末资产',n(r.pointDebt)+' ÷ '+n(r.pointAssets),ratio):'<p class="bad">年末缺资，先调整融资或投放。</p>')+
- '<p style="padding:0 22px">当前为本金资金计划。实缴资本固定，利润留存、收入到账和费用支付的具体时点未纳入余额排期。同日回收与续作按日终净额处理。</p>'+line('本次是否纳入约束',r.control?'开启':'关闭',r.control?(r.leverageOK===true?'达标':'不达标'):'仅供查看，不影响通过判定')+
+ '<p style="padding:0 22px">当前为本金资金计划。实缴资本固定，利润留存、收入到账和费用支付的具体时点未纳入余额排期。同日回收与续作按日终净额处理。</p>'+(state.pointAssets!==null&&state.pointDebt!==null&&state.pointAssets>0?line('手工参考负债率',n(state.pointDebt)+' ÷ '+n(state.pointAssets),rate(state.pointDebt/state.pointAssets))+line('排期年末资产 − 手工资产',join(r.pointAssets??NaN,state.pointAssets),(r.pointAssets??NaN)-state.pointAssets)+line('排期年末负债 − 手工负债',join(r.pointDebt,state.pointDebt),r.pointDebt-state.pointDebt):'')+line('本次是否纳入约束',r.control?'开启':'关闭',r.control?(r.leverageOK===true?'达标':'不达标'):'仅供查看，不影响通过判定')+
  (r.limit>=0?line('当前排期资金可支撑的自营日均上限','每个投放区间可用额 ÷ 投放倍数，取最小值',r.limit)+line('资金约束下最高利润','比较零投放与满额投放',r.maxFunded):'<p class="bad">零自营投放也存在资金不足。</p>'))}
  </section>`;
  out.querySelectorAll('details').forEach(el=>el.ontoggle=()=>{if(!el.isConnected)return;expanded[el.open?'add':'delete'](+el.dataset.step);$('#expand').textContent=expanded.size===5?'全部收起':'全部展开'});
@@ -228,13 +238,25 @@ function route(){
 function persist(){try{localStorage.setItem(storageKey,JSON.stringify({version:1,parameters:state}));}catch{}}
 let toastTimer;
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3200);}
-function refresh(){renderResults();if(activeView==='scenarios')renderScenarios();persist();}
+function syncDaily(){
+ for(const key of ['bills','loans','internal','external'])state[key]=planAverage(state.plan,key);
+ const solved=solve(state);
+ if(solved.ok)state.selfScale=solved.self;
+ for(const key of ['bills','loans','internal','external','selfScale']){
+   const input=$('#input-'+key);
+   if(input&&input!==document.activeElement&&!invalidDaily.has(key))input.value=Number(state[key].toFixed(8));
+ }
+}
+function refresh(){syncDaily();renderResults();if(activeView==='scenarios')renderScenarios();persist();}
 
 document.addEventListener('input',e=>{
   if(e.target.id==='leverageToggle'){state.considerLeverage=e.target.checked;renderParameters();refresh();return}
   const el=e.target.closest('[data-field]');if(!el)return;
   const key=el.dataset.field,nullable=defaults[key]===null;
   state[key]=el.value.trim()===''?(nullable?null:NaN):Number(el.value)/(el.dataset.percent==='true'?100:1);
+  if(['bills','loans','internal','external','selfScale'].includes(key)){
+    if(setPlanAverage(state.plan,key==='selfScale'?'selfActual':key,state[key])){invalidDaily.delete(key);drawPlan()}else invalidDaily.add(key);
+  }
   refresh();
   document.querySelectorAll(`[data-preset="${key}"]`).forEach(btn=>{btn.classList.toggle('selected',Number(btn.dataset.value)===state[key]);btn.setAttribute('aria-pressed',String(Number(btn.dataset.value)===state[key]));});
 });
@@ -248,7 +270,7 @@ document.addEventListener('click',e=>{
   const scene=e.target.closest('[data-scenario-capital]');if(scene){state.capital=Number(scene.dataset.scenarioCapital);state.leverageLimit=Number(scene.dataset.scenarioLimit);state.target=Number(scene.dataset.sceneTarget);activeTab='goal';renderParameters();refresh();location.hash='calculator';window.scrollTo({top:0,behavior:'smooth'});toast('已应用所选场景，融资配置保持当前输入');return;}
 });
 $('#resetBtn').addEventListener('click',()=>$('#resetDialog').showModal());
-$('#resetDialog').addEventListener('close',()=>{if($('#resetDialog').returnValue!=='confirm')return;state={...defaults,occupied:0,financeProfile:true,mode:'reverse',considerLeverage:true,plan:sample(defaults)};drawPlan();activeTab='goal';renderParameters();refresh();route();toast('已恢复初始示例参数');});
+$('#resetDialog').addEventListener('close',()=>{if($('#resetDialog').returnValue!=='confirm')return;invalidDaily.clear();state={...defaults,occupied:0,financeProfile:true,separateRates:true,selfScale:0,mode:'reverse',considerLeverage:true,plan:sample(defaults)};drawPlan();activeTab='goal';renderParameters();refresh();route();toast('已恢复初始示例参数');});
 
 function exportCSV(){
   const r=solve(state);if(!r.ok){toast('请先补全有效参数');return;}
