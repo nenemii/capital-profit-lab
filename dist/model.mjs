@@ -1,3 +1,4 @@
+import {schedule} from './plan.mjs';
 // Money is in RMB 10,000; rates in this model are decimal fractions.
 export const defaults = Object.freeze({
   capital: 30000, extraEquity: 0, target: 1000, leverageLimit: .75,
@@ -49,6 +50,7 @@ export function evaluate(p, self) {
 }
 
 export function solve(p) {
+  if(p.plan)return schedule(p,evaluate,validate);
   const errors = validate(p);
   if (errors.length) return { ok: false, reason: 'input', errors };
   const zero = evaluate(p, 0);

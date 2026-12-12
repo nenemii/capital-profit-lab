@@ -26,6 +26,19 @@
 .calc span{color:#546b79}.calc code{font:inherit}.calc b{text-align:right}.calc:last-child{color:#006758;background:#fafcfc}
 .audit *{overflow-wrap:anywhere;min-width:0}
 @media(max-width:1150px){.calc{grid-template-columns:1fr auto}.calc span{grid-column:1/-1}.tools,.calc,.audit summary{padding:12px;gap:7px;font-size:13px}.audit summary{flex-wrap:wrap}.audit summary strong{max-width:45%}}
+#plan{margin:0 0 18px;padding:15px 20px;font-size:14px}
+#plan summary{cursor:pointer;font-weight:600}#plan summary span{color:#087861}
+.editor{padding-top:12px}.editor p{margin:8px 0;color:#476277;line-height:1.6}
+.editor input,.editor select,.editor button{font:inherit;padding:7px;border-radius:6px;border:1px solid #cee0e6;background:white;max-width:165px}
+.editor button{color:#006657;margin:6px 5px 0 0;cursor:pointer}
+.editor input:disabled{background:#f0f5f6}
+#plan .table-scroll,.audit .table-scroll{width:100%;overflow:auto}
+#plan table,.audit table{white-space:nowrap;width:max-content;min-width:100%;font-size:13px}
+#plan td,#plan th,.audit td,.audit th{text-align:right;padding:7px 10px}
+.audit td:first-child,.audit th:first-child{position:sticky;left:0;background:#eef5f5}
+.audit .shortfall td{background:#fff1e9;color:#a73517}
+.results-column,.dashboard-grid,#calculatorView{min-width:0}
+.audit .table-scroll{max-height:340px}
 </style></head>
 <body>
   <a class="skip-link" href="#main">跳至测算内容</a>
@@ -44,7 +57,7 @@
     <main id="main" tabindex="-1">
       <section class="page-head"><div><h1 id="pageTitle">利润目标测算</h1></div><div class="head-actions"><button class="button secondary" id="resetBtn"><span data-icon="reset"></span>重置参数</button><button class="button primary" id="exportBtn"><span data-icon="download"></span>导出测算</button></div></section>
       <section id="calculatorView" class="view">
-        <div class="dashboard-grid">
+        <details id="plan" class="panel"></details><div class="dashboard-grid">
           <section class="panel input-panel" aria-label="测算参数">
             <div class="panel-heading"><h2>测算条件</h2><span class="subtle-tag">金额：万元</span></div>
             <div class="input-tabs" role="tablist" aria-label="参数分类"><button role="tab" aria-selected="true" id="tab-goal" aria-controls="parameterBody" data-input-tab="goal">目标</button><button role="tab" aria-selected="false" id="tab-funding" aria-controls="parameterBody" data-input-tab="funding">融资</button><button role="tab" aria-selected="false" id="tab-business" aria-controls="parameterBody" data-input-tab="business">业务</button><button role="tab" aria-selected="false" id="tab-cost" aria-controls="parameterBody" data-input-tab="cost">费用</button></div>
