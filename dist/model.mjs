@@ -6,7 +6,7 @@ export const defaults = Object.freeze({
   marginRatio: .4, marginRate: .011,
   internal: 20000, external: 0, selfRate: .06, internalRate: .024, externalRate: .035,
   selfTurns: 6, internalTurns: 2, externalTurns: 2,
-  reserve: 5000, reserveRate: .0065, occupied: 5000, idleRate: 0,
+  reserve: 5000, reserveRate: .0065, occupied: 0, idleRate: 0,
   staff: 1000, otherCost: 120, stampRate: .0006, taxDivisor: 1.13,
   pointAssets: null, pointDebt: null,
 });
@@ -91,7 +91,7 @@ export function scenarios(p) {
     for (const capital of [20000, 25000, 30000, 35000, 40000])
       for (const leverageLimit of [.7, .75, .8]) {
         const result = solve({ ...p, target, capital, leverageLimit });
-        rows.push({ target, capital, leverageLimit, result });
+        if(!p.financeProfile||p.considerLeverage!==false||leverageLimit===.75)rows.push({ target, capital, leverageLimit, result });
       }
   return rows;
 }

@@ -4,6 +4,7 @@ import {solve, scenarios} from './model.mjs';
 export function createReportCSV(p) {
   const r=solve(p);
   if(!r.ok) throw new Error('Invalid calculation inputs');
+  if(p.financeProfile)return financialReport(p,r);
   const labels={capital:'注册资本',extraEquity:'其他自有资金',target:'年度目标利润',leverageLimit:'负债率上限',bills:'票据日均规模',loans:'贷款日均规模',billRate:'票据综合年成本',loanRate:'贷款年成本',marginRatio:'保证金比例',marginRate:'保证金年利率',internal:'内部债权日均规模',external:'外部债权日均规模',selfRate:'自营含税年化收益率',internalRate:'内部债权含税年化收益率',externalRate:'外部债权含税年化收益率',selfTurns:'自营年周转次数',internalTurns:'内部债权年周转次数',externalTurns:'外部债权年周转次数',reserve:'日常备付资金',reserveRate:'备付年利率',occupied:'其他资金占用',idleRate:'剩余资金年收益率',staff:'人工成本',otherCost:'其他费用',stampRate:'印花税综合测算系数',taxDivisor:'含税折算系数',pointAssets:'时点总资产',pointDebt:'时点总负债'};
   const rows=[['盈策业务规模测算','金额单位：万元；利率为小数；利润为年度税前'],['注意','融资缺口未自动融资，新增融资成本未计入。时点数据独立于日均规模。'],[],['输入参数','值']];
   if(p.plan){
@@ -27,3 +28,22 @@ export function createReportCSV(p) {
   const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
   return csv;
 }
+
+function financialReport(p,r){
+ const label={capital:'注册资本',target:'目标利润',leverageLimit:'年末负债率上限',billRate:'票据年融资成本率',loanRate:'贷款年融资成本率',marginRatio:'保证金比例',marginRate:'保证金年利率',selfRate:'自营年收益率',internalRate:'内部债权年收益率',externalRate:'外部债权年收益率',selfTurns:'自营年周转次数',internalTurns:'内部年周转次数',externalTurns:'外部年周转次数',reserve:'最低备付',reserveRate:'备付年利率',occupied:'其他占用',staff:'人工费',otherCost:'其他固定费',stampRate:'印花税测算率',taxDivisor:'含税收益折算系数'};
+ const rows=[['公司财务测算','金额单位万元','年度税前利润'],['年度',p.plan.year],['测算方向',p.mode==='forward'?'业务规模预测利润':'目标利润倒算规模'],['年末负债率约束',r.control?'开启':'关闭'],['最低备付要求',p.reserve],['其他资金占用',p.occupied],['资产口径','业务 + 保证金 + 实际备付 + 其他占用 = 注册资本 + 票据 + 贷款'],['日期口径','起日计入、到期日不计，按日终余额校验'],['权益口径','实缴资本固定，未纳入利润留存和经营收付时点'],
+ [],['输入参数','数值']];
+ for(const [k,v] of Object.entries(p))if(typeof v==='number'&&!['bills','loans','internal','external','pointAssets','pointDebt','extraEquity','idleRate'].includes(k))rows.push([label[k]||k,v]);
+ rows.push([],['排期类型','起日','到期或回收日','金额或权重']);
+ for(const e of p.plan.rows)if(e.type!==(p.mode==='forward'?'self':'selfActual')&&(p.mode==='forward'||!p.plan.auto||e.type!=='self'))rows.push([names[e.type],e.start,endOf(e),e.value]);
+ rows.push([],['开始','截至','天数','票据','贷款','注册资本','资金来源','自营','内部债权','外部债权','保证金','实际备付','最低备付','其他占用','资产合计','等式差额','超额备付（负数缺口）']);
+ for(const s of r.spans)rows.push([s.start,s.end,s.days,s.bills,s.loans,p.capital,s.source,s.scale,s.internal,s.external,s.margin,s.reserve,p.reserve,p.occupied,s.assetTotal,s.equalityError,s.cash]);
+ const summary=[['自营日均',r.self],['业务日均合计',r.totalBusiness],['保证金日均',r.margin],['实际备付日均',r.reserveAvg],['资金来源日均',r.source],['资产日均',r.assetsAvg],['预计税前利润',r.profit],['业务收入',r.businessIncome],['保证金及备付利息',r.depositIncome],['融资成本',r.financingCost],['印花税',r.stamp],['固定费用',r.fixedCost],['全年资金充足',r.fundingOK?'是':'否'],['最低超额备付',r.worst.cash],['最紧区间起日',r.worst.start],['年末负债',r.pointDebt],['年末资产',r.pointAssets??'缺资待调整'],['年末负债率',r.pointRatio??'缺资待调整'],['年末校验',!r.control?'不参与约束':r.leverageOK?'达标':'不达标'],['综合结论',r.allOK?'通过':'不可执行']];
+ rows.push([],['测算结果','值'],...summary);
+ if(p.mode!=='forward')rows.push(['目标利润',p.target],['正算复核差额',r.roundtripError]);
+ rows.push([],['场景资本','目标利润','上限','自营日均','预测利润','最低超额备付','年末负债率','综合结论']);
+ const all=scenarios(p);
+ all.filter((s,i)=>p.mode!=='forward'||all.findIndex(a=>a.capital===s.capital&&a.leverageLimit===s.leverageLimit)===i).forEach(s=>{const q=s.result;rows.push([s.capital,p.mode==='forward'?'—':s.target,r.control?s.leverageLimit:'不约束',q.self??'',q.profit??'',q.worst?.cash??'',q.pointRatio??'',q.allOK?'通过':'不可执行'])});
+ return '\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+}
+

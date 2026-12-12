@@ -10,7 +10,7 @@ test('inverse target reconciles independently with all income and cost component
   near(r.self,(1000-nonSelf)/netRate);
   near(r.profit,1000);
   near(r.source,110000);near(r.margin,12000);
-  near(r.cash,110000-(r.self+20000+12000+5000+5000));
+  near(r.cash,110000-(r.self+20000+12000+5000+0));
   assert.equal(r.fundingOK,true);assert.equal(r.leverageOK,null);assert.equal(r.allOK,false);
 });
 test('funding shortage is visible and does not add phantom borrowing',()=>{
